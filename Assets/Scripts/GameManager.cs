@@ -423,6 +423,14 @@ public class GameManager : MonoBehaviour
 
         CreateTargetPreview();
 
+        // Start timing/logging only after the search scene is fully ready.
+        logger.BeginTrial(
+            currentTrial,
+            currentBlock,
+            CurrentTargetID,
+            isPractice
+        );
+
         trialActive = true;
 
         trialTimerCoroutine =
@@ -495,14 +503,6 @@ public class GameManager : MonoBehaviour
             CurrentTarget.name
             .Replace("(Clone)", "")
             .Trim();
-
-
-        logger.BeginTrial(
-            currentTrial,
-            currentBlock,
-            CurrentTargetID,
-            isPractice
-        );
 
 
         result.Add(
@@ -907,7 +907,7 @@ public class GameManager : MonoBehaviour
                         prefab,
                         position,
                         rotation
-                        )   ;
+                        );
 
 
                     NormalizeObjectScale(
@@ -1469,7 +1469,7 @@ public class GameManager : MonoBehaviour
         trialActive = false;
 
         logger.EndTrial(
-            "TARGET_FOUND"
+            "SUCCESS"
         );
 
 

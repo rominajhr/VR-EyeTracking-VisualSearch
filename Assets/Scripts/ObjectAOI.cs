@@ -2,94 +2,119 @@ using UnityEngine;
 
 public class ObjectAOI : MonoBehaviour
 {
+    [Header("AOI Settings")]
     public string objectID;
 
     private BoxCollider aoiCollider;
 
 
+    private void Awake()
+    {
+        SetupAOI(1.2f);
+    }
+
+
+    private void OnValidate()
+    {
+        objectID =
+        gameObject.name.Replace("(Clone)", "");
+    }
+
+
+
     public void SetupAOI(float padding)
     {
-        if (padding <= 0f)
+
+        objectID =
+            gameObject.name.Replace("(Clone)", "");
+
+        Transform aoiTransform =
+            transform.Find("AOI_Collider");
+
+
+        if (aoiTransform == null)
         {
-            padding = 1f;
-        }
+            GameObject aoiObject =
+                new GameObject("AOI_Collider");
 
 
-        if (aoiCollider == null)
-        {
-            aoiCollider = gameObject.AddComponent<BoxCollider>();
-            aoiCollider.isTrigger = true;
-        }
+            aoiObject.transform.SetParent(transform);
+            aoiObject.transform.localPosition = Vector3.zero;
+            aoiObject.transform.localRotation = Quaternion.identity;
+            aoiObject.transform.localScale = Vector3.one;
+
+            aoiCollider =
+                 aoiObject.AddComponent<BoxCollider>();
 
 
-        Renderer[] renderers =
-            GetComponentsInChildren<Renderer>();
+            int aoiLayer =
+                LayerMask.NameToLayer("AOI");
 
-
-        if (
-            renderers == null ||
-            renderers.Length == 0
-        )
-        {
-            Debug.LogError(
-                "No Renderer found for AOI: " +
-                gameObject.name
-            );
-
-            return;
-        }
-
-
-        Bounds worldBounds =
-            renderers[0].bounds;
-
-
-        for (
-            int i = 1;
-            i < renderers.Length;
-            i++
-        )
-        {
-            if (
-                renderers[i] != null
-            )
+            if (aoiLayer != -1)
             {
-                worldBounds.Encapsulate(
-                    renderers[i].bounds
-                );
+                aoiObject.layer = aoiLayer;
+            }
+
+
+        }
+        else
+        {
+            aoiCollider =
+                aoiTransform.GetComponent<BoxCollider>();
+
+            int aoiLayer =
+                LayerMask.NameToLayer("AOI");
+
+            if (aoiLayer != -1)
+            {
+                aoiTransform.gameObject.layer = aoiLayer;
             }
         }
 
+        aoiCollider.isTrigger = true;
 
-        Vector3 localCenter =
+        Renderer[] renderers =
+            GetComponentsInChildren<Renderer>(false);
+
+        if (renderers.Length == 0)
+            return;
+
+
+        Bounds bounds =
+            renderers[0].bounds;
+
+
+        for (int i = 1; i < renderers.Length; i++)
+        {
+            bounds.Encapsulate(
+                renderers[i].bounds
+            );
+        }
+
+
+        Vector3 center =
             transform.InverseTransformPoint(
-                worldBounds.center
+                bounds.center
             );
 
 
-        Vector3 localSize =
+        Vector3 size =
             transform.InverseTransformVector(
-                worldBounds.size
+                bounds.size
             );
 
 
-        localSize =
+        size =
             new Vector3(
-                Mathf.Abs(localSize.x),
-                Mathf.Abs(localSize.y),
-                Mathf.Abs(localSize.z)
+                Mathf.Abs(size.x),
+                Mathf.Abs(size.y),
+                Mathf.Abs(size.z)
             );
 
 
-        aoiCollider.center =
-            localCenter;
-
+        aoiCollider.center = center;
 
         aoiCollider.size =
-            localSize * padding;
-
-
-        //aoiCollider.isTrigger =
-           // true;
+            size * padding;
     }
 }

@@ -1,30 +1,63 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
+
 
 public class GazeRaycaster : MonoBehaviour
 {
     [Header("References")]
+    public InputActionReference eyePose;
 
     public IVTFixationDetector fixationDetector;
-
-    public Transform eyeCamera;
 
     public EyeTrackingLogger logger;
 
 
     [Header("Raycast Settings")]
-
     public float maxDistance = 10f;
 
-    public LayerMask gazeLayers = ~0;
+    public LayerMask aoiLayers;
 
 
     private bool previousTrialState = false;
 
 
-    void Update()
+
+    private void OnEnable()
+    {
+        if (eyePose != null)
+        {
+            eyePose.action.Enable();
+
+            Debug.Log(
+                "[GAZE] EyeGaze enabled | " +
+                "enabled=" + eyePose.action.enabled +
+                " | phase=" + eyePose.action.phase
+            );
+        }
+        else
+        {
+            Debug.LogError(
+                "[GAZE] Eye Pose reference is NULL!"
+            );
+        }
+    }
+
+
+
+    private void OnDisable()
+    {
+        if (eyePose != null)
+        {
+            eyePose.action.Disable();
+        }
+    }
+
+
+
+    private void Update()
     {
         if (
-            eyeCamera == null ||
+            eyePose == null ||
             logger == null ||
             fixationDetector == null
         )
@@ -35,6 +68,7 @@ public class GazeRaycaster : MonoBehaviour
 
         bool trialActive =
             logger.TrialActive;
+
 
 
         if (
@@ -50,24 +84,56 @@ public class GazeRaycaster : MonoBehaviour
             trialActive;
 
 
+
         if (!trialActive)
         {
             return;
         }
 
 
+
+        // ================================
+        // READ EYE GAZE
+        // ================================
+
+
+        UnityEngine.InputSystem.XR.PoseState gazePose =
+            eyePose.action.ReadValue<
+                UnityEngine.InputSystem.XR.PoseState
+            >();
+
+
+
         Vector3 gazeOrigin =
-            eyeCamera.position;
+            gazePose.position;
+
 
 
         Vector3 gazeDirection =
-            eyeCamera.forward.normalized;
+            gazePose.rotation *
+            Vector3.forward;
+
+
+
+        if (
+            gazeDirection.sqrMagnitude <
+            0.0001f
+        )
+        {
+            return;
+        }
+
+
+
+        gazeDirection.Normalize();
+
 
 
         bool isFixation =
             fixationDetector.IsFixating(
                 gazeDirection
             );
+
 
 
         Ray ray =
@@ -77,7 +143,14 @@ public class GazeRaycaster : MonoBehaviour
             );
 
 
+
         RaycastHit hit;
+
+
+
+        // ================================
+        // ONLY AOI OBJECTS
+        // ================================
 
 
         if (
@@ -85,20 +158,23 @@ public class GazeRaycaster : MonoBehaviour
                 ray,
                 out hit,
                 maxDistance,
-                gazeLayers,
+                aoiLayers,
                 QueryTriggerInteraction.Collide
             )
         )
         {
+
             ObjectAOI aoi =
                 hit.collider
                 .GetComponentInParent<ObjectAOI>();
 
 
+
             string aoiID =
                 aoi != null
                 ? aoi.objectID
-                : "NONE";
+                : "UNKNOWN";
+
 
 
             logger.LogGaze(
@@ -108,15 +184,17 @@ public class GazeRaycaster : MonoBehaviour
                 aoiID,
                 isFixation
             );
+
         }
+
         else
         {
+
             Vector3 noHitPoint =
                 gazeOrigin +
-                (
-                    gazeDirection *
-                    maxDistance
-                );
+                gazeDirection *
+                maxDistance;
+
 
 
             logger.LogGaze(
@@ -126,6 +204,8 @@ public class GazeRaycaster : MonoBehaviour
                 "NONE",
                 isFixation
             );
+
         }
+
     }
 }

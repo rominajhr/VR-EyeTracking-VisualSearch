@@ -1,14 +1,21 @@
+using System;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using UnityEngine;
 
 public class EyeTrackingLogger : MonoBehaviour
 {
     [Header("File Settings")]
-    public string fileName = "EyeTrackingData.csv";
+    public string filePrefix = "EyeTracking";
 
+    private string samplesFilePath;
+    private string trialsFilePath;
 
-    private string filePath;
+    private StreamWriter samplesWriter;
+    private StreamWriter trialsWriter;
+
+    private string sessionID;
 
     private string currentTarget = "";
 
@@ -17,11 +24,16 @@ public class EyeTrackingLogger : MonoBehaviour
 
     private bool isPractice = false;
 
-    private float trialStartTime = 0f;
+    private double trialStartTime = 0.0;
 
     private bool trialActive = false;
 
-    private StreamWriter writer;
+    private int currentTrialSampleCount = 0;
+    private int currentTargetSampleCount = 0;
+
+    private double firstTargetHitTime = -1.0;
+
+    private bool filesClosed = false;
 
 
     public bool TrialActive
@@ -33,54 +45,113 @@ public class EyeTrackingLogger : MonoBehaviour
     }
 
 
-    void Awake()
+    private void Awake()
     {
-        filePath =
-            Path.Combine(
-                Application.persistentDataPath,
-                fileName
-            );
+        CreateSessionFiles();
     }
 
 
-    void Start()
+    private void Start()
     {
-        bool fileExists =
-            File.Exists(
-                filePath
-            );
-
-        if (writer != null)
-        {
-            writer.Close();
-            writer = null;
-        }
-
-        writer =
-            new StreamWriter(
-                filePath,
-                true
-            );
-
-
-        if (!fileExists)
-        {
-            writer.WriteLine(
-                "Time,TrialTime,Trial,Block,Practice," +
-                "GazeOriginX,GazeOriginY,GazeOriginZ," +
-                "GazeDirectionX,GazeDirectionY,GazeDirectionZ," +
-                "HitX,HitY,HitZ," +
-                "AOI,Target,IsTarget,IsFixation"
-            );
-
-            writer.Flush();
-        }
-
+        Debug.Log(
+            "[LOGGER] Session started: " + sessionID
+        );
 
         Debug.Log(
-            "Eye tracking data path: " +
-            filePath
+            "[LOGGER] Samples file: " + samplesFilePath
         );
+
+        Debug.Log(
+            "[LOGGER] Trials file: " + trialsFilePath
+        );
+    }
+
+
+    private void CreateSessionFiles()
+    {
+        string timestamp =
+            DateTime.Now.ToString(
+                "yyyyMMdd_HHmmss"
+            );
+
+        sessionID =
+            timestamp;
+
+
+        string samplesFileName =
+            filePrefix +
+            "_" +
+            sessionID +
+            ".csv";
+
+
+        string trialsFileName =
+            "Trials_" +
+            sessionID +
+            ".csv";
+
+
+        samplesFilePath =
+            Path.Combine(
+                Application.persistentDataPath,
+                samplesFileName
+            );
+
+
+        trialsFilePath =
+            Path.Combine(
+                Application.persistentDataPath,
+                trialsFileName
+            );
+
+
+        // UTF-8 without BOM
+        UTF8Encoding utf8 =
+            new UTF8Encoding(false);
+
+
+        samplesWriter =
+            new StreamWriter(
+                samplesFilePath,
+                false,
+                utf8
+            );
+
+
+        trialsWriter =
+            new StreamWriter(
+                trialsFilePath,
+                false,
+                utf8
+            );
+
+
+        // ========================================
+        // RAW GAZE SAMPLES
+        // ========================================
+
+        samplesWriter.WriteLine(
+            "Time,TrialTime,Trial,Block,Practice," +
+            "GazeOriginX,GazeOriginY,GazeOriginZ," +
+            "GazeDirectionX,GazeDirectionY,GazeDirectionZ," +
+            "HitX,HitY,HitZ," +
+            "AOI,Target,IsTarget,IsFixation"
+        );
+
+        samplesWriter.Flush();
+
+
+        // ========================================
+        // TRIAL SUMMARY
+        // ========================================
+
+        trialsWriter.WriteLine(
+            "Trial,Block,Practice,Target," +
+            "Outcome,RT,SampleCount," +
+            "TargetSampleCount,FirstTargetHitTime"
+        );
+
+        trialsWriter.Flush();
     }
 
 
@@ -91,9 +162,7 @@ public class EyeTrackingLogger : MonoBehaviour
         bool practice
     )
     {
-        if (
-            trialActive
-        )
+        if (trialActive)
         {
             EndTrial(
                 "FORCED_END"
@@ -108,20 +177,38 @@ public class EyeTrackingLogger : MonoBehaviour
             block;
 
         currentTarget =
-            target;
+            NormalizeID(
+                target
+            );
 
         isPractice =
             practice;
 
+
         trialStartTime =
-            Time.time;
+            Time.realtimeSinceStartupAsDouble;
+
+
+        currentTrialSampleCount =
+            0;
+
+        currentTargetSampleCount =
+            0;
+
+        firstTargetHitTime =
+            -1.0;
+
 
         trialActive =
             true;
 
 
-        WriteTrialEvent(
-            "TRIAL_START"
+        Debug.Log(
+            "[LOGGER] TRIAL START | " +
+            "Trial=" + trialID +
+            " | Block=" + blockID +
+            " | Practice=" + isPractice +
+            " | Target=" + currentTarget
         );
     }
 
@@ -130,29 +217,105 @@ public class EyeTrackingLogger : MonoBehaviour
         string reason
     )
     {
-        if (
-            !trialActive
-        )
+        if (!trialActive)
         {
             return;
         }
 
 
-        WriteTrialEvent(
-            reason
+        double endTime =
+            Time.realtimeSinceStartupAsDouble;
+
+
+        double trialTime =
+            endTime -
+            trialStartTime;
+
+
+        if (trialsWriter != null)
+        {
+            CultureInfo culture =
+                CultureInfo.InvariantCulture;
+
+
+            string firstTargetString =
+                firstTargetHitTime >= 0.0
+                ?
+                firstTargetHitTime.ToString(
+                    "F6",
+                    culture
+                )
+                :
+                "";
+
+
+            string line =
+                trialID
+                + "," +
+
+                blockID
+                + "," +
+
+                isPractice
+                + "," +
+
+                EscapeCsv(
+                    currentTarget
+                )
+                + "," +
+
+                EscapeCsv(
+                    reason
+                )
+                + "," +
+
+                trialTime.ToString(
+                    "F6",
+                    culture
+                )
+                + "," +
+
+                currentTrialSampleCount
+                + "," +
+
+                currentTargetSampleCount
+                + "," +
+
+                firstTargetString;
+
+
+            trialsWriter.WriteLine(
+                line
+            );
+
+            trialsWriter.Flush();
+        }
+
+
+        Debug.Log(
+            "[LOGGER] TRIAL END | " +
+            "Trial=" + trialID +
+            " | Outcome=" + reason +
+            " | RT=" +
+            trialTime.ToString(
+                "F3",
+                CultureInfo.InvariantCulture
+            ) +
+            "s" +
+            " | Samples=" +
+            currentTrialSampleCount +
+            " | TargetSamples=" +
+            currentTargetSampleCount +
+            " | FirstTargetHit=" +
+            firstTargetHitTime.ToString(
+                "F3",
+                CultureInfo.InvariantCulture
+            )
         );
 
 
         trialActive =
             false;
-
-
-        if (
-            writer != null
-        )
-        {
-            writer.Flush();
-        }
     }
 
 
@@ -166,31 +329,64 @@ public class EyeTrackingLogger : MonoBehaviour
     {
         if (
             !trialActive ||
-            writer == null
+            samplesWriter == null
         )
         {
             return;
         }
 
 
-        float absoluteTime =
-            Time.time;
+        double absoluteTime =
+            Time.realtimeSinceStartupAsDouble;
 
 
-        float trialTime =
+        double trialTime =
             absoluteTime -
             trialStartTime;
 
 
-        bool isTarget =
-            !string.IsNullOrEmpty(
+        aoi =
+            NormalizeID(
                 aoi
-            )
-            &&
-            aoi != "NONE"
-            &&
-            aoi ==
-            currentTarget;
+            );
+
+
+        if (
+            string.IsNullOrWhiteSpace(aoi)
+        )
+        {
+            aoi =
+                "NONE";
+        }
+
+
+        string normalizedTarget =
+            NormalizeID(
+                currentTarget
+            );
+
+
+        bool isTarget =
+            aoi != "NONE" &&
+            aoi != "BACKGROUND" &&
+            aoi == normalizedTarget;
+
+
+        // ========================================
+        // TARGET METRICS
+        // ========================================
+
+        if (isTarget)
+        {
+            currentTargetSampleCount++;
+
+
+            if (firstTargetHitTime < 0.0)
+            {
+                firstTargetHitTime =
+                    trialTime;
+            }
+        }
 
 
         CultureInfo culture =
@@ -283,7 +479,7 @@ public class EyeTrackingLogger : MonoBehaviour
             + "," +
 
             EscapeCsv(
-                currentTarget
+                normalizedTarget
             )
             + "," +
 
@@ -293,89 +489,41 @@ public class EyeTrackingLogger : MonoBehaviour
             isFixation;
 
 
-        writer.WriteLine(
+        samplesWriter.WriteLine(
             line
         );
 
-        writer.Flush();
+
+        currentTrialSampleCount++;
+
+
+        if (
+            currentTrialSampleCount % 30 == 0
+        )
+        {
+            samplesWriter.Flush();
+        }
     }
 
 
-    private void WriteTrialEvent(
-        string reason
+    private string NormalizeID(
+        string value
     )
     {
         if (
-            writer == null
+            string.IsNullOrWhiteSpace(value)
         )
         {
-            return;
+            return "";
         }
 
 
-        CultureInfo culture =
-            CultureInfo.InvariantCulture;
-
-
-        float absoluteTime =
-            Time.time;
-
-
-        float trialTime =
-            trialActive
-            ? absoluteTime -
-              trialStartTime
-            : 0f;
-
-
-        string line =
-            absoluteTime.ToString(
-                "F6",
-                culture
+        return value
+            .Replace(
+                "(Clone)",
+                ""
             )
-            + "," +
-
-            trialTime.ToString(
-                "F6",
-                culture
-            )
-            + "," +
-
-            trialID
-            + "," +
-
-            blockID
-            + "," +
-
-            isPractice
-            + "," +
-
-
-            "0,0,0," +
-            "0,0,0," +
-            "0,0,0," +
-
-
-            EscapeCsv(
-                reason
-            )
-            + "," +
-
-            EscapeCsv(
-                currentTarget
-            )
-            + "," +
-
-
-            "False,False";
-
-
-        writer.WriteLine(
-            line
-        );
-
-
-        writer.Flush();
+            .Trim();
     }
 
 
@@ -384,9 +532,7 @@ public class EyeTrackingLogger : MonoBehaviour
     )
     {
         if (
-            string.IsNullOrEmpty(
-                value
-            )
+            string.IsNullOrEmpty(value)
         )
         {
             return "";
@@ -396,7 +542,8 @@ public class EyeTrackingLogger : MonoBehaviour
         if (
             value.Contains(",") ||
             value.Contains("\"") ||
-            value.Contains("\n")
+            value.Contains("\n") ||
+            value.Contains("\r")
         )
         {
             value =
@@ -417,30 +564,59 @@ public class EyeTrackingLogger : MonoBehaviour
     }
 
 
-    void OnApplicationQuit()
+    private void OnApplicationQuit()
     {
-        CloseFile();
+        CloseFiles();
     }
 
 
-    void OnDestroy()
+    private void OnDestroy()
     {
-        CloseFile();
+        CloseFiles();
     }
 
 
-    private void CloseFile()
+    private void CloseFiles()
     {
-        if (
-            writer != null
-        )
+        if (filesClosed)
         {
-            writer.Flush();
-
-            writer.Close();
-
-            writer =
-                null;
+            return;
         }
+
+
+        filesClosed =
+            true;
+
+
+        // If Unity/application closes while a trial
+        // is still running, preserve that trial.
+
+        if (trialActive)
+        {
+            EndTrial(
+                "ABORTED"
+            );
+        }
+
+
+        if (samplesWriter != null)
+        {
+            samplesWriter.Flush();
+            samplesWriter.Close();
+            samplesWriter = null;
+        }
+
+
+        if (trialsWriter != null)
+        {
+            trialsWriter.Flush();
+            trialsWriter.Close();
+            trialsWriter = null;
+        }
+
+
+        Debug.Log(
+            "[LOGGER] Session files closed."
+        );
     }
 }
