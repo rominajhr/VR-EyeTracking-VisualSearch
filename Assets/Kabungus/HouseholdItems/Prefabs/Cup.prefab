@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 6038744475658077434}
   - component: {fileID: 9149811015808953748}
   - component: {fileID: -8105124249838165908}
+  - component: {fileID: 8445806861548412672}
   m_Layer: 0
   m_Name: Cup
   m_TagString: Untagged
@@ -307,3 +308,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ObjectFamily
   familyID: Cups
+--- !u!114 &8445806861548412672
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 559928582987754180}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

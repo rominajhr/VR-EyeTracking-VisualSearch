@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: -4337718570515574707}
   - component: {fileID: -1561824025855720683}
   - component: {fileID: -1540936359152670881}
+  - component: {fileID: -1898165934033521533}
   m_Layer: 0
   m_Name: Crowbar
   m_TagString: Untagged
@@ -307,3 +308,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ObjectFamily
   familyID: Tools
+--- !u!114 &-1898165934033521533
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7861694621200475968}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

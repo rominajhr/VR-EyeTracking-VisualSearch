@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: -5489700124967243440}
   - component: {fileID: -7547473143366566143}
   - component: {fileID: 1353652920947684102}
+  - component: {fileID: -592972481038263469}
   m_Layer: 0
   m_Name: MilkCartonBlue
   m_TagString: Untagged
@@ -293,3 +294,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41551087cf3a85744883b0945399ccc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrabChecker
+--- !u!114 &-592972481038263469
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7040081593506954756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

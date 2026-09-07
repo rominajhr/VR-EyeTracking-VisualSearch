@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: -6679447748037902270}
   - component: {fileID: 8643216246125838017}
   - component: {fileID: -2458282894512193291}
+  - component: {fileID: -3957849088694089303}
   m_Layer: 0
   m_Name: BookRed
   m_TagString: Untagged
@@ -307,3 +308,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ObjectFamily
   familyID: Books
+--- !u!114 &-3957849088694089303
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 967016591553411399}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

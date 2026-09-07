@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: -280548244810339858}
   - component: {fileID: 6658668859348004198}
   - component: {fileID: 391504283790662928}
+  - component: {fileID: -1690120551882866714}
   m_Layer: 0
   m_Name: Goblet
   m_TagString: Untagged
@@ -307,3 +308,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ObjectFamily
   familyID: Cups
+--- !u!114 &-1690120551882866714
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8213112980629727932}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

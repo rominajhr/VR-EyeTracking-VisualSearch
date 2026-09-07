@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 2710159475348799214}
   - component: {fileID: -3564076874605950740}
   - component: {fileID: 6864815992721796891}
+  - component: {fileID: 5742069462213996691}
   m_Layer: 0
   m_Name: Bottle2Purple
   m_TagString: Untagged
@@ -307,3 +308,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ObjectFamily
   familyID: Bottels
+--- !u!114 &5742069462213996691
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7740890822525152080}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 1801778023130219348}
   - component: {fileID: 8715999849624847580}
   - component: {fileID: 6616507657335667150}
+  - component: {fileID: -7832335561856646433}
   m_Layer: 0
   m_Name: Flashlight
   m_TagString: Untagged
@@ -293,3 +294,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41551087cf3a85744883b0945399ccc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrabChecker
+--- !u!114 &-7832335561856646433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3429743365584752690}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

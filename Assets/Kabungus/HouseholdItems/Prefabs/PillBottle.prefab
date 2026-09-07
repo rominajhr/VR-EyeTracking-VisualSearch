@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: -2980547883874406445}
   - component: {fileID: -4780256032543180905}
   - component: {fileID: 723437606552542580}
+  - component: {fileID: -4573874522828430773}
   m_Layer: 0
   m_Name: PillBottle
   m_TagString: Untagged
@@ -293,3 +294,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41551087cf3a85744883b0945399ccc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrabChecker
+--- !u!114 &-4573874522828430773
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 625242516236402489}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

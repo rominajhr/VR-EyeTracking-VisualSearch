@@ -858,7 +858,7 @@ Transform:
   m_GameObject: {fileID: 572455037}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.4852, z: 0.936}
+  m_LocalPosition: {x: 0, y: 0.4852, z: 0.9}
   m_LocalScale: {x: 1.8, y: 0.75, z: 1.2}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -894,7 +894,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a151c3885e598644af03265810ab090, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EyeTrackingLogger
-  fileName: EyeTrackingData.csv
+  filePrefix: EyeTracking
 --- !u!4 &593659857
 Transform:
   m_ObjectHideFlags: 0
@@ -2686,13 +2686,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 114d3497c51dd8e4e9beff150598d8bf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GazeRaycaster
+  eyePose: {fileID: 8123753226400605536, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   fixationDetector: {fileID: 1702444752}
-  eyeCamera: {fileID: 1066817957}
   logger: {fileID: 593659856}
   maxDistance: 10
-  gazeLayers:
+  aoiLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 64
 --- !u!114 &1702444754
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2705,7 +2705,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a151c3885e598644af03265810ab090, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EyeTrackingLogger
-  fileName: EyeTrackingData.csv
+  filePrefix: EyeTracking
 --- !u!4 &1702444755
 Transform:
   m_ObjectHideFlags: 0

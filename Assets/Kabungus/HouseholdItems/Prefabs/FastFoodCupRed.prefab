@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 913711984859606774}
   - component: {fileID: -8788065622014873799}
   - component: {fileID: -1320947785034649605}
+  - component: {fileID: 3820443920412004152}
   m_Layer: 0
   m_Name: FastFoodCupRed
   m_TagString: Untagged
@@ -307,3 +308,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ObjectFamily
   familyID: Cups
+--- !u!114 &3820443920412004152
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5383343783119368676}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

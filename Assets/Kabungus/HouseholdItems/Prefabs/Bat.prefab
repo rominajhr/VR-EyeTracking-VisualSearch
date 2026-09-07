@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 8304103581902593103}
   - component: {fileID: 8250997342844636521}
   - component: {fileID: 1264492133801497879}
+  - component: {fileID: -5633118128959277015}
   m_Layer: 0
   m_Name: Bat
   m_TagString: Untagged
@@ -293,3 +294,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41551087cf3a85744883b0945399ccc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrabChecker
+--- !u!114 &-5633118128959277015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7766828980278665741}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 

@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 283154350651206699}
   - component: {fileID: 2468451999110350968}
   - component: {fileID: -6044293083588194735}
+  - component: {fileID: 7621662807723523134}
   m_Layer: 0
   m_Name: ToothbrushRed
   m_TagString: Untagged
@@ -293,3 +294,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 41551087cf3a85744883b0945399ccc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GrabChecker
+--- !u!114 &7621662807723523134
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8865105844252417269}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23d8722c4ed6c943a1d25623ffc22c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ObjectAOI
+  objectID: 
