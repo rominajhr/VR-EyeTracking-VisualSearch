@@ -8,6 +8,8 @@ public class GameManager : MonoBehaviour
     public Transform xrOrigin;
     public Transform cameraOffset;
 
+    private GameObject previousGrabbedTarget;
+
     [Header("Logging")]
     public EyeTrackingLogger logger;
 
@@ -73,6 +75,8 @@ public class GameManager : MonoBehaviour
     private bool trialActive = false;
     private bool trialEnding = false;
 
+    private bool experimentFinished = false;
+
     public GameObject CurrentTarget
     {
         get;
@@ -97,13 +101,11 @@ public class GameManager : MonoBehaviour
             Quaternion.identity
         );
 
-
         cameraOffset.localPosition =
             Vector3.zero;
 
         cameraOffset.localRotation =
             Quaternion.identity;
-
 
         yield return null;
         yield return new WaitForSeconds(0.5f);
@@ -319,6 +321,7 @@ public class GameManager : MonoBehaviour
         isPractice = true;
         currentTrial = 0;
         currentBlock = 0;
+        experimentFinished = false;
 
         Debug.Log(
             "PRACTICE START"
@@ -333,6 +336,7 @@ public class GameManager : MonoBehaviour
         isPractice = false;
         currentTrial = 0;
         currentBlock = 1;
+        experimentFinished = false;
 
         Debug.Log(
             "EXPERIMENT START"
@@ -348,6 +352,9 @@ public class GameManager : MonoBehaviour
 
     private void StartTrial()
     {
+        if (experimentFinished)
+            return;
+
         if (trialTimerCoroutine != null)
         {
             StopCoroutine(
@@ -373,7 +380,6 @@ public class GameManager : MonoBehaviour
             isPractice
         );
 
-
         List<GameObject> selectedObjects =
             SelectTrialObjects();
 
@@ -393,17 +399,14 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-
         ShuffleList(
             selectedObjects
         );
-
 
         bool spawnSuccessful =
             SpawnObjects(
                 selectedObjects
             );
-
 
         if (!spawnSuccessful)
         {
@@ -420,10 +423,8 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-
         CreateTargetPreview();
 
-        // Start timing/logging only after the search scene is fully ready.
         logger.BeginTrial(
             currentTrial,
             currentBlock,
@@ -461,10 +462,8 @@ public class GameManager : MonoBehaviour
         List<GameObject> result =
             new List<GameObject>();
 
-
         List<GameObject> validTargets =
             GetValidTargets();
-
 
         if (validTargets.Count == 0)
         {
@@ -475,7 +474,6 @@ public class GameManager : MonoBehaviour
             return null;
         }
 
-
         CurrentTarget =
             validTargets[
                 Random.Range(
@@ -484,10 +482,8 @@ public class GameManager : MonoBehaviour
                 )
             ];
 
-
         ObjectFamily targetFamily =
             CurrentTarget.GetComponent<ObjectFamily>();
-
 
         if (targetFamily == null)
         {
@@ -498,17 +494,14 @@ public class GameManager : MonoBehaviour
             return null;
         }
 
-
         CurrentTargetID =
             CurrentTarget.name
             .Replace("(Clone)", "")
             .Trim();
 
-
         result.Add(
             CurrentTarget
         );
-
 
         List<GameObject> related =
             GetRelated(
@@ -516,11 +509,9 @@ public class GameManager : MonoBehaviour
                 CurrentTarget
             );
 
-
         ShuffleList(
             related
         );
-
 
         if (
             related.Count <
@@ -534,7 +525,6 @@ public class GameManager : MonoBehaviour
             return null;
         }
 
-
         for (
             int i = 0;
             i < relatedDistractors;
@@ -546,17 +536,14 @@ public class GameManager : MonoBehaviour
             );
         }
 
-
         List<GameObject> neutral =
             GetNeutral(
                 targetFamily.familyID
             );
 
-
         ShuffleList(
             neutral
         );
-
 
         if (
             neutral.Count <
@@ -570,7 +557,6 @@ public class GameManager : MonoBehaviour
             return null;
         }
 
-
         for (
             int i = 0;
             i < neutralDistractors;
@@ -581,7 +567,6 @@ public class GameManager : MonoBehaviour
                 neutral[i]
             );
         }
-
 
         if (
             result.Count !=
@@ -599,7 +584,6 @@ public class GameManager : MonoBehaviour
             return null;
         }
 
-
         return result;
     }
 
@@ -609,7 +593,6 @@ public class GameManager : MonoBehaviour
         List<GameObject> result =
             new List<GameObject>();
 
-
         foreach (
             GameObject obj
             in objectPrefabs
@@ -618,17 +601,13 @@ public class GameManager : MonoBehaviour
             if (obj == null)
                 continue;
 
-
             ObjectFamily family =
                 obj.GetComponent<ObjectFamily>();
-
 
             if (family == null)
                 continue;
 
-
             int familyCount = 0;
-
 
             foreach (
                 GameObject other
@@ -638,10 +617,8 @@ public class GameManager : MonoBehaviour
                 if (other == null)
                     continue;
 
-
                 ObjectFamily otherFamily =
                     other.GetComponent<ObjectFamily>();
-
 
                 if (
                     otherFamily != null &&
@@ -653,7 +630,6 @@ public class GameManager : MonoBehaviour
                 }
             }
 
-
             if (
                 familyCount >=
                 relatedDistractors + 1
@@ -662,7 +638,6 @@ public class GameManager : MonoBehaviour
                 result.Add(obj);
             }
         }
-
 
         return result;
     }
@@ -675,7 +650,6 @@ public class GameManager : MonoBehaviour
     {
         List<GameObject> result =
             new List<GameObject>();
-
 
         foreach (
             GameObject obj
@@ -690,10 +664,8 @@ public class GameManager : MonoBehaviour
                 continue;
             }
 
-
             ObjectFamily family =
                 obj.GetComponent<ObjectFamily>();
-
 
             if (
                 family != null &&
@@ -704,7 +676,6 @@ public class GameManager : MonoBehaviour
                 result.Add(obj);
             }
         }
-
 
         return result;
     }
@@ -717,7 +688,6 @@ public class GameManager : MonoBehaviour
         List<GameObject> result =
             new List<GameObject>();
 
-
         foreach (
             GameObject obj
             in objectPrefabs
@@ -726,10 +696,8 @@ public class GameManager : MonoBehaviour
             if (obj == null)
                 continue;
 
-
             ObjectFamily family =
                 obj.GetComponent<ObjectFamily>();
-
 
             if (
                 family != null &&
@@ -740,7 +708,6 @@ public class GameManager : MonoBehaviour
                 result.Add(obj);
             }
         }
-
 
         return result;
     }
@@ -760,16 +727,13 @@ public class GameManager : MonoBehaviour
                 targetHolder
             );
 
-
         NormalizeObjectScale(
             currentPreview
         );
 
-
         XRGrabInteractable grab =
             currentPreview
             .GetComponent<XRGrabInteractable>();
-
 
         if (grab != null)
         {
@@ -778,11 +742,9 @@ public class GameManager : MonoBehaviour
             );
         }
 
-
         Rigidbody rb =
             currentPreview
             .GetComponent<Rigidbody>();
-
 
         if (rb != null)
         {
@@ -791,11 +753,9 @@ public class GameManager : MonoBehaviour
             );
         }
 
-
         Collider[] colliders =
             currentPreview
             .GetComponentsInChildren<Collider>();
-
 
         foreach (
             Collider col
@@ -823,7 +783,6 @@ public class GameManager : MonoBehaviour
         List<Bounds> usedBounds =
             new List<Bounds>();
 
-
         foreach (
             GameObject prefab
             in objects
@@ -840,9 +799,7 @@ public class GameManager : MonoBehaviour
                 return false;
             }
 
-
             bool placed = false;
-
 
             for (
                 int attempt = 0;
@@ -860,9 +817,6 @@ public class GameManager : MonoBehaviour
                         0f
                     );
 
-
-
-
                 GameObject temp =
                     Instantiate(
                         prefab,
@@ -870,29 +824,24 @@ public class GameManager : MonoBehaviour
                         rotation
                     );
 
-
                 NormalizeObjectScale(
                     temp
                 );
-
 
                 Bounds rotatedBounds =
                     GetPrefabBounds(
                         temp
                     );
 
-
                 Destroy(
                     temp
                 );
-
 
                 Vector3 position =
                     GenerateSpawnPosition(
                         tableBounds,
                         rotatedBounds
                     );
-
 
                 if (
                     CheckPosition(
@@ -903,12 +852,11 @@ public class GameManager : MonoBehaviour
                 )
                 {
                     GameObject spawned =
-                    Instantiate(
-                        prefab,
-                        position,
-                        rotation
+                        Instantiate(
+                            prefab,
+                            position,
+                            rotation
                         );
-
 
                     NormalizeObjectScale(
                         spawned
@@ -916,36 +864,35 @@ public class GameManager : MonoBehaviour
 
                     Physics.SyncTransforms();
 
-
-                    Bounds spawnedBounds =
-                        GetPrefabBounds(spawned);
-
                     spawned.transform.position =
-                    new Vector3(
-                        position.x,
-                        tableBounds.max.y + 0.02f,
-                        position.z
-                    );
+                        new Vector3(
+                            position.x,
+                            tableBounds.max.y + 0.02f,
+                            position.z
+                        );
 
-                    Rigidbody rb = spawned.GetComponent<Rigidbody>();
+                    Rigidbody rb =
+                        spawned.GetComponent<Rigidbody>();
 
                     if (rb != null)
                     {
-                        rb.position = spawned.transform.position;
+                        rb.position =
+                            spawned.transform.position;
+
                         rb.linearVelocity = Vector3.zero;
-                        rb.angularVelocity = Vector3.zero;
+
+                        rb.angularVelocity =
+                            Vector3.zero;
                     }
 
                     ObjectAOI aoi =
                         spawned.GetComponent<ObjectAOI>();
-
 
                     if (aoi == null)
                     {
                         aoi =
                             spawned.AddComponent<ObjectAOI>();
                     }
-
 
                     aoi.objectID =
                         prefab.name
@@ -954,7 +901,6 @@ public class GameManager : MonoBehaviour
                             ""
                         )
                         .Trim();
-
 
                     aoi.SetupAOI(
                         1f +
@@ -966,13 +912,11 @@ public class GameManager : MonoBehaviour
                     TrackableObject trackable =
                         spawned.GetComponent<TrackableObject>();
 
-
                     if (trackable == null)
                     {
                         trackable =
                             spawned.AddComponent<TrackableObject>();
                     }
-
 
                     trackable.objectID =
                         prefab.name
@@ -982,10 +926,8 @@ public class GameManager : MonoBehaviour
                         )
                         .Trim();
 
-
                     GrabChecker grabChecker =
                         spawned.GetComponent<GrabChecker>();
-
 
                     if (grabChecker == null)
                     {
@@ -993,11 +935,9 @@ public class GameManager : MonoBehaviour
                             spawned.AddComponent<GrabChecker>();
                     }
 
-
                     spawnedObjects.Add(
                         spawned
                     );
-
 
                     usedBounds.Add(
                         GetPrefabBounds(
@@ -1005,13 +945,11 @@ public class GameManager : MonoBehaviour
                         )
                     );
 
-
                     placed = true;
 
                     break;
                 }
             }
-
 
             if (!placed)
             {
@@ -1025,7 +963,6 @@ public class GameManager : MonoBehaviour
                 return false;
             }
         }
-
 
         if (
             spawnedObjects.Count !=
@@ -1045,7 +982,6 @@ public class GameManager : MonoBehaviour
             return false;
         }
 
-
         return true;
     }
 
@@ -1055,7 +991,6 @@ public class GameManager : MonoBehaviour
         BoxCollider collider =
             tableArea.GetComponent<BoxCollider>();
 
-
         if (collider == null)
         {
             Debug.LogError(
@@ -1064,7 +999,6 @@ public class GameManager : MonoBehaviour
 
             return new Bounds();
         }
-
 
         return collider.bounds;
     }
@@ -1081,20 +1015,16 @@ public class GameManager : MonoBehaviour
         if (obj == null)
             return;
 
-
         obj.transform.localScale *=
             objectScaleMultiplier;
-
 
         Bounds bounds =
             GetPrefabBounds(
                 obj
             );
 
-
         float height =
             bounds.size.y;
-
 
         float width =
             Mathf.Max(
@@ -1102,9 +1032,7 @@ public class GameManager : MonoBehaviour
                 bounds.size.z
             );
 
-
         float scaleFactor = 1f;
-
 
         if (
             height >
@@ -1116,7 +1044,6 @@ public class GameManager : MonoBehaviour
                 maxObjectHeight /
                 height;
         }
-
 
         if (
             width >
@@ -1132,7 +1059,6 @@ public class GameManager : MonoBehaviour
                 );
         }
 
-
         obj.transform.localScale *=
             scaleFactor;
     }
@@ -1147,29 +1073,26 @@ public class GameManager : MonoBehaviour
                 prefab
             );
 
-
         NormalizeObjectScale(
             temp
         );
-
 
         Bounds bounds =
             GetPrefabBounds(
                 temp
             );
 
-
         Destroy(
             temp
         );
 
-
         return bounds;
     }
 
+
     private Bounds GetPrefabBounds(
-    GameObject prefab
-)
+        GameObject prefab
+    )
     {
         Renderer[] renderers =
             prefab.GetComponentsInChildren<Renderer>();
@@ -1182,7 +1105,10 @@ public class GameManager : MonoBehaviour
 
         bool hasRenderer = false;
 
-        foreach (Renderer r in renderers)
+        foreach (
+            Renderer r
+            in renderers
+        )
         {
             if (r == null)
                 continue;
@@ -1201,6 +1127,7 @@ public class GameManager : MonoBehaviour
         return bounds;
     }
 
+
     private Vector3 GenerateSpawnPosition(
         Bounds tableBounds,
         Bounds objectBounds
@@ -1214,7 +1141,6 @@ public class GameManager : MonoBehaviour
                 tableMargin
             );
 
-
         float zRange =
             Mathf.Max(
                 0f,
@@ -1223,20 +1149,17 @@ public class GameManager : MonoBehaviour
                 tableMargin
             );
 
-
         float x =
             Random.Range(
                 -xRange,
                 xRange
             );
 
-
         float z =
             Random.Range(
                 -zRange,
                 zRange
             );
-
 
         return new Vector3(
             tableBounds.center.x + x,
@@ -1263,13 +1186,11 @@ public class GameManager : MonoBehaviour
                     oldBounds.center.x
                 );
 
-
             float zDistance =
                 Mathf.Abs(
                     position.z -
                     oldBounds.center.z
                 );
-
 
             float requiredX =
                 (
@@ -1279,7 +1200,6 @@ public class GameManager : MonoBehaviour
                 +
                 calculatedObjectSpacing;
 
-
             float requiredZ =
                 (
                     newBounds.extents.z +
@@ -1287,7 +1207,6 @@ public class GameManager : MonoBehaviour
                 )
                 +
                 calculatedObjectSpacing;
-
 
             if (
                 xDistance < requiredX &&
@@ -1297,7 +1216,6 @@ public class GameManager : MonoBehaviour
                 return false;
             }
         }
-
 
         return true;
     }
@@ -1313,7 +1231,6 @@ public class GameManager : MonoBehaviour
             trialDuration
         );
 
-
         if (
             !trialActive ||
             trialEnding
@@ -1322,17 +1239,24 @@ public class GameManager : MonoBehaviour
             yield break;
         }
 
-
         Debug.Log(
             "TRIAL TIMEOUT"
         );
 
-
-        EndTrial();
+        EndTrial(
+            "TIMEOUT"
+        );
     }
 
 
-    private void EndTrial()
+    // =========================================================
+    // UNIFIED TRIAL END
+    // =========================================================
+
+    private void EndTrial(
+    string outcome,
+    GameObject keepObject = null
+)
     {
         if (
             !trialActive ||
@@ -1342,14 +1266,12 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        logger.EndTrial(
-            "TIMEOUT"
-        );
-
-
         trialEnding = true;
         trialActive = false;
 
+        logger.EndTrial(
+            outcome
+        );
 
         if (trialTimerCoroutine != null)
         {
@@ -1360,9 +1282,36 @@ public class GameManager : MonoBehaviour
             trialTimerCoroutine = null;
         }
 
+        // Remove all objects except the grabbed target.
+        ClearSpawnedObjects(
+            keepObject
+        );
 
-        ClearPreviousTrial();
+        ClearPreview();
 
+        CurrentTarget = null;
+        CurrentTargetID = null;
+
+        StartCoroutine(
+            ProceedAfterTrial()
+        );
+    }
+
+    private IEnumerator ProceedAfterTrial()
+    {
+        yield return new WaitForSeconds(
+            nextTrialDelay
+        );
+
+        if (previousGrabbedTarget != null)
+        {
+            Destroy(previousGrabbedTarget);
+            previousGrabbedTarget = null;
+        }
+
+        // -------------------------
+        // PRACTICE
+        // -------------------------
 
         if (isPractice)
         {
@@ -1371,6 +1320,10 @@ public class GameManager : MonoBehaviour
                 practiceTrials
             )
             {
+                Debug.Log(
+                    "PRACTICE FINISHED"
+                );
+
                 StartExperiment();
             }
             else
@@ -1378,9 +1331,13 @@ public class GameManager : MonoBehaviour
                 StartTrial();
             }
 
-            return;
+            yield break;
         }
 
+
+        // -------------------------
+        // EXPERIMENT
+        // -------------------------
 
         if (
             currentTrial >=
@@ -1392,6 +1349,12 @@ public class GameManager : MonoBehaviour
                 totalBlocks
             )
             {
+                Debug.Log(
+                    "BLOCK " +
+                    currentBlock +
+                    " FINISHED"
+                );
+
                 blockBreakCoroutine =
                     StartCoroutine(
                         BlockBreak()
@@ -1399,15 +1362,14 @@ public class GameManager : MonoBehaviour
             }
             else
             {
-                Debug.Log(
-                    "EXPERIMENT FINISHED"
-                );
+                FinishExperiment();
             }
+
+            yield break;
         }
-        else
-        {
-            StartTrial();
-        }
+
+
+        StartTrial();
     }
 
 
@@ -1421,17 +1383,19 @@ public class GameManager : MonoBehaviour
             "BLOCK BREAK"
         );
 
-
         yield return new WaitForSeconds(
             blockBreakDuration
         );
-
 
         blockBreakCoroutine = null;
 
         currentBlock++;
         currentTrial = 0;
 
+        Debug.Log(
+            "STARTING BLOCK " +
+            currentBlock
+        );
 
         StartTrial();
     }
@@ -1440,7 +1404,6 @@ public class GameManager : MonoBehaviour
     // =========================================================
     // TARGET FOUND
     // =========================================================
-
 
     public void TargetFound(
     GameObject grabbedTarget
@@ -1454,7 +1417,6 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-
         Debug.Log(
             "TARGET FOUND: " +
             (
@@ -1464,15 +1426,28 @@ public class GameManager : MonoBehaviour
             )
         );
 
+        previousGrabbedTarget = grabbedTarget;
 
-        trialEnding = true;
-        trialActive = false;
-
-        logger.EndTrial(
-            "SUCCESS"
+        EndTrial(
+            "SUCCESS",
+            grabbedTarget
         );
+    }
 
 
+    // =========================================================
+    // EXPERIMENT FINISH
+    // =========================================================
+
+    private void FinishExperiment()
+    {
+        if (experimentFinished)
+            return;
+
+        experimentFinished = true;
+
+        trialActive = false;
+        trialEnding = true;
 
         if (trialTimerCoroutine != null)
         {
@@ -1483,44 +1458,39 @@ public class GameManager : MonoBehaviour
             trialTimerCoroutine = null;
         }
 
-
-        ClearPreview();
-
-
-        ClearSpawnedObjects(
-            grabbedTarget
-        );
-
-
-        StartCoroutine(
-            NextTrial(
-                grabbedTarget
-            )
-        );
-    }
-
-    private IEnumerator NextTrial(
-        GameObject grabbedTarget
-    )
-    {
-        yield return new WaitForSeconds(
-            nextTrialDelay
-        );
-
-
-        if (
-            grabbedTarget != null
-        )
+        if (blockBreakCoroutine != null)
         {
-            Destroy(
-                grabbedTarget
+            StopCoroutine(
+                blockBreakCoroutine
             );
+
+            blockBreakCoroutine = null;
         }
 
+        Debug.Log(
+            "================================"
+        );
 
-        StartTrial();
+        Debug.Log(
+            "EXPERIMENT FINISHED"
+        );
+
+        Debug.Log(
+            "Total experimental trials: " +
+            (
+                totalBlocks *
+                trialsPerBlock
+            )
+        );
+
+        Debug.Log(
+            "================================"
+        );
+
+        StartCoroutine(
+            QuitAfterDelay(1f)
+        );
     }
-
 
     // =========================================================
     // CLEANUP
@@ -1531,6 +1501,9 @@ public class GameManager : MonoBehaviour
         ClearSpawnedObjects();
 
         ClearPreview();
+
+        CurrentTarget = null;
+        CurrentTargetID = null;
     }
 
 
@@ -1554,7 +1527,6 @@ public class GameManager : MonoBehaviour
             }
         }
 
-
         spawnedObjects.Clear();
     }
 
@@ -1572,7 +1544,6 @@ public class GameManager : MonoBehaviour
             currentPreview = null;
         }
 
-
         if (
             targetHolder != null
         )
@@ -1588,7 +1559,6 @@ public class GameManager : MonoBehaviour
                     targetHolder
                     .GetChild(i)
                     .gameObject;
-
 
                 if (child != null)
                 {
@@ -1612,7 +1582,6 @@ public class GameManager : MonoBehaviour
         if (list == null)
             return;
 
-
         for (
             int i =
                 list.Count - 1;
@@ -1626,17 +1595,35 @@ public class GameManager : MonoBehaviour
                     i + 1
                 );
 
-
             T temp =
                 list[i];
-
 
             list[i] =
                 list[index];
 
-
             list[index] =
                 temp;
         }
+    }
+
+
+
+    private IEnumerator QuitAfterDelay(
+    float delay
+    )
+    {
+        yield return new WaitForSeconds(
+            delay
+        );
+
+        Debug.Log(
+            "QUITTING APPLICATION"
+        );
+
+        Application.Quit();
+
+#if UNITY_EDITOR
+    UnityEditor.EditorApplication.isPlaying = false;
+#endif
     }
 }
