@@ -1,10 +1,38 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+using UnityEngine.UI;
+using UnityEngine.XR;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 public class GameManager : MonoBehaviour
 {
+    private enum LayoutSet { A, B, C }
+    private LayoutSet selectedLayout = LayoutSet.A;
+
+    [Header("Run Reproducibility")]
+    [Tooltip("Seed for A. B and C use the next two seeds.")]
+    public int fixedSeed = 20261122;
+    public bool useFixedEyeToTableDistance = true;
+    public float fixedEyeToTableDistance = 0.65f;
+
+    private System.Random trialRandom;
+    private int activeSeed;
+    private bool runSetupMenuActive;
+    private GameObject runSetupMenu;
+    private Text[] layoutOptionTexts = new Text[3];
+    private Text[] layoutOptionSeedTexts = new Text[3];
+    private Image[] layoutOptionBackgrounds = new Image[3];
+    private Text selectedLayoutStatus;
+    private static Sprite menuSolidSprite;
+    private bool previousLeftPrimary;
+    private bool previousRightPrimary;
+    private bool previousLeftTrigger;
+    private bool previousRightTrigger;
+
     public Transform xrOrigin;
     public Transform cameraOffset;
 
@@ -60,6 +88,8 @@ public class GameManager : MonoBehaviour
         new List<GameObject>();
 
     private GameObject currentPreview;
+    private string lastSelectionFailureReason = "";
+    private string lastSpawnFailureReason = "";
 
     private int currentTrial = 0;
     private int currentBlock = 1;
@@ -164,11 +194,342 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        StartCoroutine(
-            InitializeExperiment()
-        );
+        ShowRunSetupMenu();
     }
 
+
+    private void ShowRunSetupMenu()
+    {
+        runSetupMenuActive = true;
+        Camera menuCamera = eyeCamera != null ? eyeCamera.GetComponent<Camera>() : null;
+        if (menuCamera == null)
+            menuCamera = Camera.main;
+
+        if (menuCamera == null)
+        {
+            Debug.LogError("Run setup menu needs a camera. Assign Main Camera to Eye Camera.");
+            runSetupMenuActive = false;
+            return;
+        }
+
+        // A camera-space UGUI canvas stays centered in the headset view and avoids
+        // the depth/scale problems of the previous TextMesh and cube-based board.
+        runSetupMenu = new GameObject(
+            "Run Setup Menu",
+            typeof(RectTransform),
+            typeof(Canvas),
+            typeof(CanvasScaler)
+        );
+
+        Canvas canvas = runSetupMenu.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = menuCamera;
+        canvas.planeDistance = Mathf.Max(menuCamera.nearClipPlane + 0.1f, 0.4f);
+        canvas.sortingOrder = 100;
+
+        CanvasScaler scaler = runSetupMenu.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+        scaler.matchWidthOrHeight = 0.5f;
+
+        RectTransform panel = CreateMenuImage(
+            runSetupMenu.transform,
+            "Run Setup Panel",
+            new Vector2(0f, 0f),
+            new Vector2(820f, 550f),
+            new Color(0.025f, 0.04f, 0.065f, 0.96f)
+        );
+        panel.localScale = new Vector3(0.94f, 0.94f, 1f);
+
+        CreateMenuText(
+            panel,
+            "Run Setup Title",
+            "CHOOSE TRIAL SET",
+            new Vector2(0f, 205f),
+            new Vector2(720f, 76f),
+            48,
+            FontStyle.Bold,
+            Color.white
+        );
+
+        for (int i = 0; i < layoutOptionTexts.Length; i++)
+        {
+            float x = (i - 1) * 215f;
+            layoutOptionBackgrounds[i] = CreateMenuImage(
+                panel,
+                "Layout " + (char)('A' + i) + " Card",
+                new Vector2(x, 45f),
+                new Vector2(180f, 155f),
+                new Color(0.11f, 0.16f, 0.22f, 1f)
+            ).GetComponent<Image>();
+
+            layoutOptionTexts[i] = CreateMenuText(
+                panel,
+                "Layout " + (char)('A' + i) + " Label",
+                ((char)('A' + i)).ToString(),
+                new Vector2(x, 68f),
+                new Vector2(160f, 76f),
+                58,
+                FontStyle.Bold,
+                Color.white
+            );
+
+            layoutOptionSeedTexts[i] = CreateMenuText(
+                panel,
+                "Layout " + (char)('A' + i) + " Seed",
+                "Seed " + GetSeedForLayout(i),
+                new Vector2(x, 13f),
+                new Vector2(170f, 42f),
+                20,
+                FontStyle.Normal,
+                new Color(0.78f, 0.86f, 0.93f, 1f)
+            );
+        }
+
+        selectedLayoutStatus = CreateMenuText(
+            panel,
+            "Selected Layout Status",
+            "",
+            new Vector2(0f, -85f),
+            new Vector2(720f, 52f),
+            28,
+            FontStyle.Bold,
+            new Color(0.5f, 0.85f, 1f, 1f)
+        );
+
+        CreateMenuText(
+            panel,
+            "Run Setup PC Instructions",
+            "PC: Left / Right arrows choose  |  Enter starts",
+            new Vector2(0f, -168f),
+            new Vector2(760f, 42f),
+            22,
+            FontStyle.Normal,
+            new Color(0.88f, 0.91f, 0.95f, 1f)
+        );
+
+        CreateMenuText(
+            panel,
+            "Run Setup VR Instructions",
+            "VR: primary button cycles A / B / C  |  trigger starts",
+            new Vector2(0f, -210f),
+            new Vector2(760f, 42f),
+            20,
+            FontStyle.Normal,
+            new Color(0.78f, 0.84f, 0.9f, 1f)
+        );
+
+        RefreshRunSetupText();
+    }
+
+
+    private RectTransform CreateMenuImage(
+        Transform parent,
+        string objectName,
+        Vector2 position,
+        Vector2 size,
+        Color color
+    )
+    {
+        GameObject imageObject = new GameObject(
+            objectName,
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image)
+        );
+        imageObject.transform.SetParent(parent, false);
+
+        RectTransform rect = imageObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+
+        Image image = imageObject.GetComponent<Image>();
+        image.sprite = GetMenuSolidSprite();
+        image.type = Image.Type.Simple;
+        image.color = color;
+        image.raycastTarget = false;
+        return rect;
+    }
+
+
+    private static Sprite GetMenuSolidSprite()
+    {
+        if (menuSolidSprite != null)
+            return menuSolidSprite;
+
+        Texture2D texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        texture.name = "RunSetupMenuSolidTexture";
+        texture.SetPixel(0, 0, Color.white);
+        texture.Apply();
+        menuSolidSprite = Sprite.Create(
+            texture,
+            new Rect(0f, 0f, 1f, 1f),
+            new Vector2(0.5f, 0.5f),
+            100f
+        );
+        menuSolidSprite.name = "RunSetupMenuSolidSprite";
+        return menuSolidSprite;
+    }
+
+
+    private Text CreateMenuText(
+        Transform parent,
+        string objectName,
+        string value,
+        Vector2 position,
+        Vector2 size,
+        int fontSize,
+        FontStyle fontStyle,
+        Color color
+    )
+    {
+        GameObject textObject = new GameObject(
+            objectName,
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Text)
+        );
+        textObject.transform.SetParent(parent, false);
+
+        RectTransform rect = textObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+
+        Text text = textObject.GetComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.text = value;
+        text.fontSize = fontSize;
+        text.fontStyle = fontStyle;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.color = color;
+        text.raycastTarget = false;
+        return text;
+    }
+
+
+    private void Update()
+    {
+        if (!runSetupMenuActive)
+            return;
+
+        UnityEngine.XR.InputDevice left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+        UnityEngine.XR.InputDevice right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+
+        bool leftPrimary = ReadButton(left, CommonUsages.primaryButton);
+        bool rightPrimary = ReadButton(right, CommonUsages.primaryButton);
+        bool leftTrigger = ReadButton(left, CommonUsages.triggerButton);
+        bool rightTrigger = ReadButton(right, CommonUsages.triggerButton);
+
+        Keyboard keyboard = Keyboard.current;
+        bool keyboardNext = keyboard != null && keyboard.rightArrowKey.wasPressedThisFrame;
+        bool keyboardPrevious = keyboard != null && keyboard.leftArrowKey.wasPressedThisFrame;
+        bool keyboardStart = keyboard != null &&
+            (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame);
+
+        bool controllerNext = (leftPrimary && !previousLeftPrimary) ||
+                              (rightPrimary && !previousRightPrimary);
+        if (controllerNext || keyboardNext || keyboardPrevious)
+        {
+            int step = keyboardPrevious ? 2 : 1;
+            selectedLayout = (LayoutSet)(((int)selectedLayout + step) % 3);
+            RefreshRunSetupText();
+        }
+
+        previousLeftPrimary = leftPrimary;
+        previousRightPrimary = rightPrimary;
+
+        bool startPressed =
+            (leftTrigger && !previousLeftTrigger) ||
+            (rightTrigger && !previousRightTrigger);
+        previousLeftTrigger = leftTrigger;
+        previousRightTrigger = rightTrigger;
+
+        if (startPressed || keyboardStart)
+            StartConfiguredRun();
+    }
+
+
+    private bool ReadButton(UnityEngine.XR.InputDevice device, InputFeatureUsage<bool> button)
+    {
+        return device.isValid && device.TryGetFeatureValue(button, out bool pressed) && pressed;
+    }
+
+
+    private void RefreshRunSetupText()
+    {
+        if (runSetupMenu == null || selectedLayoutStatus == null)
+            return;
+
+        int selectedIndex = (int)selectedLayout;
+        for (int i = 0; i < layoutOptionTexts.Length; i++)
+        {
+            bool isSelected = i == selectedIndex;
+            layoutOptionBackgrounds[i].color = isSelected
+                ? new Color(0.02f, 0.42f, 0.58f, 1f)
+                : new Color(0.11f, 0.16f, 0.22f, 1f);
+            layoutOptionTexts[i].color = isSelected
+                ? Color.white
+                : new Color(0.78f, 0.84f, 0.9f, 1f);
+            layoutOptionSeedTexts[i].color = isSelected
+                ? Color.white
+                : new Color(0.72f, 0.79f, 0.86f, 1f);
+        }
+
+        selectedLayoutStatus.text = "Selected: " + selectedLayout +
+            "   |   Seed " + GetSeedForLayout(selectedIndex);
+    }
+
+    private int GetSeedForLayout(int layoutIndex)
+    {
+        return Mathf.Clamp(fixedSeed, 0, int.MaxValue - 3) + layoutIndex;
+    }
+
+    private void StartConfiguredRun()
+    {
+        activeSeed = GetSeedForLayout((int)selectedLayout);
+        trialRandom = new System.Random(activeSeed);
+        Debug.Log("RUN SETTINGS | Layout=" + selectedLayout + " | Seed=" + activeSeed);
+
+        try
+        {
+            logger.PrepareSession();
+            logger.LogRunEvent(
+                "RUN_SELECTED",
+                0,
+                0,
+                true,
+                selectedLayout.ToString(),
+                activeSeed,
+                "Run setup accepted"
+            );
+        }
+        catch (Exception exception)
+        {
+            if (selectedLayoutStatus != null)
+                selectedLayoutStatus.text = "CSV creation failed; see Unity Console";
+            Debug.LogError("Could not start run because session files could not be created: " + exception);
+            return;
+        }
+
+        runSetupMenuActive = false;
+        Destroy(runSetupMenu);
+        StartCoroutine(InitializeExperiment());
+    }
+
+    private float NextRandomFloat(float minInclusive, float maxInclusive)
+    {
+        return (float)(minInclusive + trialRandom.NextDouble() *
+            (maxInclusive - minInclusive));
+    }
 
     // =========================================================
     // VR GEOMETRY
@@ -206,8 +567,9 @@ public class GameManager : MonoBehaviour
 
     private void CalculateVRGeometry()
     {
-        eyeToTableDistance =
-            CalculateEyeDistance();
+        eyeToTableDistance = useFixedEyeToTableDistance
+            ? Mathf.Max(0.001f, fixedEyeToTableDistance)
+            : CalculateEyeDistance();
 
         calculatedObjectSpacing =
             CalculateAngularDistance(
@@ -380,6 +742,16 @@ public class GameManager : MonoBehaviour
             isPractice
         );
 
+        logger.LogRunEvent(
+            "TRIAL_SETUP_BEGIN",
+            currentTrial,
+            currentBlock,
+            isPractice,
+            selectedLayout.ToString(),
+            activeSeed,
+            "Selecting objects and placing them on the table"
+        );
+
         List<GameObject> selectedObjects =
             SelectTrialObjects();
 
@@ -388,6 +760,18 @@ public class GameManager : MonoBehaviour
             selectedObjects.Count != totalObjectsPerTrial
         )
         {
+            logger.LogRunEvent(
+                "TRIAL_SETUP_RETRY",
+                currentTrial,
+                currentBlock,
+                isPractice,
+                selectedLayout.ToString(),
+                activeSeed,
+                string.IsNullOrEmpty(lastSelectionFailureReason)
+                    ? "Object selection returned no valid trial"
+                    : lastSelectionFailureReason
+            );
+
             Debug.LogError(
                 "Trial object selection failed"
             );
@@ -398,6 +782,16 @@ public class GameManager : MonoBehaviour
 
             return;
         }
+
+        logger.LogRunEvent(
+            "TARGET_SELECTED",
+            currentTrial,
+            currentBlock,
+            isPractice,
+            selectedLayout.ToString(),
+            activeSeed,
+            "Target=" + CurrentTargetID + "; Objects=" + selectedObjects.Count
+        );
 
         ShuffleList(
             selectedObjects
@@ -410,6 +804,18 @@ public class GameManager : MonoBehaviour
 
         if (!spawnSuccessful)
         {
+            logger.LogRunEvent(
+                "TRIAL_SETUP_RETRY",
+                currentTrial,
+                currentBlock,
+                isPractice,
+                selectedLayout.ToString(),
+                activeSeed,
+                string.IsNullOrEmpty(lastSpawnFailureReason)
+                    ? "SpawnObjects returned false"
+                    : lastSpawnFailureReason
+            );
+
             Debug.LogError(
                 "Trial spawning failed. Trial will restart."
             );
@@ -429,10 +835,22 @@ public class GameManager : MonoBehaviour
             currentTrial,
             currentBlock,
             CurrentTargetID,
-            isPractice
+            isPractice,
+            selectedLayout.ToString(),
+            activeSeed
         );
 
         trialActive = true;
+
+        logger.LogRunEvent(
+            "TRIAL_STARTED",
+            currentTrial,
+            currentBlock,
+            isPractice,
+            selectedLayout.ToString(),
+            activeSeed,
+            "Target=" + CurrentTargetID + "; Spawned=" + spawnedObjects.Count
+        );
 
         trialTimerCoroutine =
             StartCoroutine(
@@ -459,6 +877,7 @@ public class GameManager : MonoBehaviour
 
     private List<GameObject> SelectTrialObjects()
     {
+        lastSelectionFailureReason = "";
         List<GameObject> result =
             new List<GameObject>();
 
@@ -467,6 +886,8 @@ public class GameManager : MonoBehaviour
 
         if (validTargets.Count == 0)
         {
+            lastSelectionFailureReason =
+                "No target has enough same-family and neutral distractors for the configured trial.";
             Debug.LogError(
                 "No valid target exists"
             );
@@ -476,7 +897,7 @@ public class GameManager : MonoBehaviour
 
         CurrentTarget =
             validTargets[
-                Random.Range(
+                trialRandom.Next(
                     0,
                     validTargets.Count
                 )
@@ -487,6 +908,7 @@ public class GameManager : MonoBehaviour
 
         if (targetFamily == null)
         {
+            lastSelectionFailureReason = "Selected target has no ObjectFamily component.";
             Debug.LogError(
                 "Current target has no ObjectFamily component"
             );
@@ -518,6 +940,9 @@ public class GameManager : MonoBehaviour
             relatedDistractors
         )
         {
+            lastSelectionFailureReason =
+                "Related distractors insufficient for family " + targetFamily.familyID +
+                ": available=" + related.Count + ", required=" + relatedDistractors;
             Debug.LogError(
                 "Related objects insufficient"
             );
@@ -550,6 +975,9 @@ public class GameManager : MonoBehaviour
             neutralDistractors
         )
         {
+            lastSelectionFailureReason =
+                "Neutral distractors insufficient for family " + targetFamily.familyID +
+                ": available=" + neutral.Count + ", required=" + neutralDistractors;
             Debug.LogError(
                 "Neutral objects insufficient"
             );
@@ -573,6 +1001,8 @@ public class GameManager : MonoBehaviour
             totalObjectsPerTrial
         )
         {
+            lastSelectionFailureReason =
+                "Selected " + result.Count + " objects; expected " + totalObjectsPerTrial + ".";
             Debug.LogError(
                 "Selected object count does not match totalObjectsPerTrial. " +
                 "Selected: " +
@@ -608,6 +1038,7 @@ public class GameManager : MonoBehaviour
                 continue;
 
             int familyCount = 0;
+            int neutralCount = 0;
 
             foreach (
                 GameObject other
@@ -628,11 +1059,16 @@ public class GameManager : MonoBehaviour
                 {
                     familyCount++;
                 }
+                else if (otherFamily != null)
+                {
+                    neutralCount++;
+                }
             }
 
             if (
                 familyCount >=
-                relatedDistractors + 1
+                    relatedDistractors + 1 &&
+                neutralCount >= neutralDistractors
             )
             {
                 result.Add(obj);
@@ -753,18 +1189,33 @@ public class GameManager : MonoBehaviour
             );
         }
 
-        Collider[] colliders =
-            currentPreview
-            .GetComponentsInChildren<Collider>();
+        ObjectAOI cue = currentPreview.GetComponent<ObjectAOI>();
+        if (cue == null)
+            cue = currentPreview.AddComponent<ObjectAOI>();
 
-        foreach (
-            Collider col
-            in colliders
-        )
+        cue.SetupAOI(1f + aoiPadding / 10f);
+        cue.objectID = "CUE";
+        BoxCollider cueCollider = cue.transform.Find("AOI_Collider").GetComponent<BoxCollider>();
+        if (cueCollider != null)
         {
-            Destroy(
-                col
+            // The target preview can be a very small mesh (for example, a fork).
+            // Give only the preview cue a minimum 12 cm world-space AOI.
+            Vector3 cueScale = cueCollider.transform.lossyScale;
+            const float minimumCueAoiWorldSize = 0.12f;
+            Vector3 minimumCueAoiLocalSize = new Vector3(
+                minimumCueAoiWorldSize / Mathf.Max(Mathf.Abs(cueScale.x), 0.0001f),
+                minimumCueAoiWorldSize / Mathf.Max(Mathf.Abs(cueScale.y), 0.0001f),
+                minimumCueAoiWorldSize / Mathf.Max(Mathf.Abs(cueScale.z), 0.0001f)
             );
+            cueCollider.size = Vector3.Max(cueCollider.size, minimumCueAoiLocalSize);
+        }
+        foreach (Collider col in currentPreview.GetComponentsInChildren<Collider>(true))
+        {
+            if (col == cueCollider)
+                continue;
+
+            col.enabled = false;
+            Destroy(col);
         }
     }
 
@@ -777,6 +1228,14 @@ public class GameManager : MonoBehaviour
         List<GameObject> objects
     )
     {
+        lastSpawnFailureReason = "";
+
+        if (tableArea == null || tableArea.GetComponent<BoxCollider>() == null)
+        {
+            lastSpawnFailureReason = "TableArea is missing its BoxCollider.";
+            return false;
+        }
+
         Bounds tableBounds =
             GetTableBounds();
 
@@ -790,6 +1249,7 @@ public class GameManager : MonoBehaviour
         {
             if (prefab == null)
             {
+                lastSpawnFailureReason = "Null prefab found in selected trial objects.";
                 Debug.LogError(
                     "Null prefab found in trial objects"
                 );
@@ -810,7 +1270,7 @@ public class GameManager : MonoBehaviour
                 Quaternion rotation =
                     Quaternion.Euler(
                         0f,
-                        Random.Range(
+                        NextRandomFloat(
                             0f,
                             360f
                         ),
@@ -935,6 +1395,13 @@ public class GameManager : MonoBehaviour
                             spawned.AddComponent<GrabChecker>();
                     }
 
+                    if (trackable.objectID != CurrentTargetID)
+                    {
+                        XRGrabInteractable grab = spawned.GetComponentInChildren<XRGrabInteractable>(true);
+                        if (grab != null)
+                            grab.firstSelectEntered.AddListener(_ => logger.RecordWrongGrab());
+                    }
+
                     spawnedObjects.Add(
                         spawned
                     );
@@ -953,6 +1420,9 @@ public class GameManager : MonoBehaviour
 
             if (!placed)
             {
+                lastSpawnFailureReason =
+                    "Cannot place object " + prefab.name +
+                    " after " + maxSpawnAttempts + " attempts.";
                 Debug.LogWarning(
                     "Cannot place object: " +
                     prefab.name
@@ -969,6 +1439,8 @@ public class GameManager : MonoBehaviour
             totalObjectsPerTrial
         )
         {
+            lastSpawnFailureReason =
+                "Spawned " + spawnedObjects.Count + " objects; expected " + totalObjectsPerTrial + ".";
             Debug.LogError(
                 "Wrong number of objects spawned. " +
                 "Expected: " +
@@ -1150,13 +1622,13 @@ public class GameManager : MonoBehaviour
             );
 
         float x =
-            Random.Range(
+            NextRandomFloat(
                 -xRange,
                 xRange
             );
 
         float z =
-            Random.Range(
+            NextRandomFloat(
                 -zRange,
                 zRange
             );
@@ -1590,7 +2062,7 @@ public class GameManager : MonoBehaviour
         )
         {
             int index =
-                Random.Range(
+                trialRandom.Next(
                     0,
                     i + 1
                 );

@@ -11,9 +11,11 @@ public class EyeTrackingLogger : MonoBehaviour
 
     private string samplesFilePath;
     private string trialsFilePath;
+    private string diagnosticsFilePath;
 
     private StreamWriter samplesWriter;
     private StreamWriter trialsWriter;
+    private StreamWriter diagnosticsWriter;
 
     private string sessionID;
 
@@ -24,11 +26,16 @@ public class EyeTrackingLogger : MonoBehaviour
 
     private bool isPractice = false;
 
+    private string currentLayoutSet = "";
+    private int wrongGrabCount;
+    private int currentRandomSeed = 0;
+
     private double trialStartTime = 0.0;
 
     private bool trialActive = false;
 
     private int currentTrialSampleCount = 0;
+    private int currentValidGazeSampleCount = 0;
     private int currentTargetSampleCount = 0;
 
     private double firstTargetHitTime = -1.0;
@@ -45,13 +52,7 @@ public class EyeTrackingLogger : MonoBehaviour
     }
 
 
-    private void Awake()
-    {
-        CreateSessionFiles();
-    }
-
-
-    private void Start()
+    private void LogSessionPaths()
     {
         Debug.Log(
             "[LOGGER] Session started: " + sessionID
@@ -64,6 +65,10 @@ public class EyeTrackingLogger : MonoBehaviour
         Debug.Log(
             "[LOGGER] Trials file: " + trialsFilePath
         );
+
+        Debug.Log(
+            "[LOGGER] Diagnostics file: " + diagnosticsFilePath
+        );
     }
 
 
@@ -74,36 +79,17 @@ public class EyeTrackingLogger : MonoBehaviour
                 "yyyyMMdd_HHmmss"
             );
 
-        sessionID =
-            timestamp;
-
-
-        string samplesFileName =
-            filePrefix +
-            "_" +
-            sessionID +
-            ".csv";
-
-
-        string trialsFileName =
-            "Trials_" +
-            sessionID +
-            ".csv";
-
-
-        samplesFilePath =
-            Path.Combine(
-                Application.persistentDataPath,
-                samplesFileName
-            );
-
-
-        trialsFilePath =
-            Path.Combine(
-                Application.persistentDataPath,
-                trialsFileName
-            );
-
+        sessionID = timestamp;
+        int suffix = 0;
+        while (true)
+        {
+            samplesFilePath = Path.Combine(Application.persistentDataPath, filePrefix + "_" + sessionID + ".csv");
+            trialsFilePath = Path.Combine(Application.persistentDataPath, "Trials_" + sessionID + ".csv");
+            diagnosticsFilePath = Path.Combine(Application.persistentDataPath, "RunDiagnostics_" + sessionID + ".csv");
+            if (!File.Exists(samplesFilePath) && !File.Exists(trialsFilePath) && !File.Exists(diagnosticsFilePath))
+                break;
+            sessionID = timestamp + "_" + (++suffix).ToString(CultureInfo.InvariantCulture);
+        }
 
         // UTF-8 without BOM
         UTF8Encoding utf8 =
@@ -112,16 +98,20 @@ public class EyeTrackingLogger : MonoBehaviour
 
         samplesWriter =
             new StreamWriter(
-                samplesFilePath,
-                false,
+                new FileStream(samplesFilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read),
                 utf8
             );
 
 
         trialsWriter =
             new StreamWriter(
-                trialsFilePath,
-                false,
+                new FileStream(trialsFilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read),
+                utf8
+            );
+
+        diagnosticsWriter =
+            new StreamWriter(
+                new FileStream(diagnosticsFilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read),
                 utf8
             );
 
@@ -135,7 +125,9 @@ public class EyeTrackingLogger : MonoBehaviour
             "GazeOriginX,GazeOriginY,GazeOriginZ," +
             "GazeDirectionX,GazeDirectionY,GazeDirectionZ," +
             "HitX,HitY,HitZ," +
-            "AOI,Target,IsTarget,IsFixation"
+            "AOI,Target,IsTarget,IsFixation," +
+            "LayoutSet,RandomSeed,GazeRayUsable,PoseTracked,TrackingState," +
+            "ViveApiAvailable,ViveLeftGazeValid,ViveRightGazeValid,ViveAnyEyeValid"
         );
 
         samplesWriter.Flush();
@@ -148,10 +140,72 @@ public class EyeTrackingLogger : MonoBehaviour
         trialsWriter.WriteLine(
             "Trial,Block,Practice,Target," +
             "Outcome,RT,SampleCount," +
-            "TargetSampleCount,FirstTargetHitTime"
+            "ValidGazeSampleCount,TargetSampleCount,FirstTargetHitTime," +
+            "LayoutSet,RandomSeed,WrongGrabCount"
         );
 
         trialsWriter.Flush();
+
+        diagnosticsWriter.WriteLine(
+            "Time,Trial,Block,Practice,LayoutSet,RandomSeed,Event,Details"
+        );
+        diagnosticsWriter.Flush();
+    }
+
+
+    public void PrepareSession()
+    {
+        if (samplesWriter != null && trialsWriter != null && diagnosticsWriter != null)
+            return;
+
+        try
+        {
+            CreateSessionFiles();
+            LogSessionPaths();
+        }
+        catch (Exception exception)
+        {
+            samplesWriter?.Dispose();
+            trialsWriter?.Dispose();
+            diagnosticsWriter?.Dispose();
+            samplesWriter = null;
+            trialsWriter = null;
+            diagnosticsWriter = null;
+
+            Debug.LogError(
+                "[LOGGER] Could not create session files under " +
+                Application.persistentDataPath + ": " + exception
+            );
+            throw;
+        }
+    }
+
+
+    public void LogRunEvent(
+        string eventName,
+        int trial,
+        int block,
+        bool practice,
+        string layoutSet,
+        int randomSeed,
+        string details
+    )
+    {
+        if (diagnosticsWriter == null)
+            PrepareSession();
+
+        CultureInfo culture = CultureInfo.InvariantCulture;
+        diagnosticsWriter.WriteLine(
+            Time.realtimeSinceStartupAsDouble.ToString("F6", culture) + "," +
+            trial + "," +
+            block + "," +
+            practice + "," +
+            EscapeCsv(layoutSet) + "," +
+            randomSeed + "," +
+            EscapeCsv(eventName) + "," +
+            EscapeCsv(details)
+        );
+        diagnosticsWriter.Flush();
     }
 
 
@@ -159,9 +213,14 @@ public class EyeTrackingLogger : MonoBehaviour
         int trial,
         int block,
         string target,
-        bool practice
+        bool practice,
+        string layoutSet,
+        int randomSeed
     )
     {
+        if (samplesWriter == null || trialsWriter == null || diagnosticsWriter == null)
+            PrepareSession();
+
         if (trialActive)
         {
             EndTrial(
@@ -184,12 +243,19 @@ public class EyeTrackingLogger : MonoBehaviour
         isPractice =
             practice;
 
+        currentLayoutSet = layoutSet;
+        currentRandomSeed = randomSeed;
+        wrongGrabCount = 0;
+
 
         trialStartTime =
             Time.realtimeSinceStartupAsDouble;
 
 
         currentTrialSampleCount =
+            0;
+
+        currentValidGazeSampleCount =
             0;
 
         currentTargetSampleCount =
@@ -212,6 +278,12 @@ public class EyeTrackingLogger : MonoBehaviour
         );
     }
 
+
+    public void RecordWrongGrab()
+    {
+        if (trialActive)
+            wrongGrabCount++;
+    }
 
     public void EndTrial(
         string reason
@@ -278,10 +350,17 @@ public class EyeTrackingLogger : MonoBehaviour
                 currentTrialSampleCount
                 + "," +
 
+                currentValidGazeSampleCount
+                + "," +
+
                 currentTargetSampleCount
                 + "," +
 
-                firstTargetString;
+                firstTargetString
+                + "," +
+                EscapeCsv(currentLayoutSet)
+                + "," +
+                currentRandomSeed + "," + wrongGrabCount;
 
 
             trialsWriter.WriteLine(
@@ -304,6 +383,8 @@ public class EyeTrackingLogger : MonoBehaviour
             "s" +
             " | Samples=" +
             currentTrialSampleCount +
+            " | ValidGazeSamples=" +
+            currentValidGazeSampleCount +
             " | TargetSamples=" +
             currentTargetSampleCount +
             " | FirstTargetHit=" +
@@ -319,12 +400,71 @@ public class EyeTrackingLogger : MonoBehaviour
     }
 
 
+    public void LogInvalidGaze(
+        bool poseTracked,
+        int trackingState,
+        bool viveApiAvailable,
+        bool leftEyeValid,
+        bool rightEyeValid
+    )
+    {
+        WriteGaze(
+            Vector3.zero,
+            Vector3.zero,
+            Vector3.zero,
+            "INVALID",
+            false,
+            false,
+            poseTracked,
+            trackingState,
+            viveApiAvailable,
+            leftEyeValid,
+            rightEyeValid
+        );
+    }
+
+
     public void LogGaze(
         Vector3 gazeOrigin,
         Vector3 gazeDirection,
         Vector3 hitPoint,
         string aoi,
-        bool isFixation
+        bool isFixation,
+        bool poseTracked,
+        int trackingState,
+        bool viveApiAvailable,
+        bool leftEyeValid,
+        bool rightEyeValid
+    )
+    {
+        WriteGaze(
+            gazeOrigin,
+            gazeDirection,
+            hitPoint,
+            aoi,
+            isFixation,
+            true,
+            poseTracked,
+            trackingState,
+            viveApiAvailable,
+            leftEyeValid,
+            rightEyeValid
+        );
+    }
+
+
+    private void WriteGaze(
+        Vector3 gazeOrigin,
+        Vector3 gazeDirection,
+        Vector3 hitPoint,
+        string aoi,
+        bool isFixation,
+        bool gazeRayUsable,
+        bool poseTracked,
+        int trackingState,
+        bool viveApiAvailable,
+        bool leftEyeValid,
+        bool rightEyeValid
     )
     {
         if (
@@ -366,8 +506,11 @@ public class EyeTrackingLogger : MonoBehaviour
             );
 
 
+        bool viveAnyEyeValid = leftEyeValid || rightEyeValid;
+        bool trustedGaze = gazeRayUsable && viveApiAvailable && viveAnyEyeValid;
+
         bool isTarget =
-            aoi != "NONE" &&
+            trustedGaze && aoi != "CUE" && aoi != "NONE" &&
             aoi != "BACKGROUND" &&
             aoi == normalizedTarget;
 
@@ -388,10 +531,17 @@ public class EyeTrackingLogger : MonoBehaviour
             }
         }
 
+        if (trustedGaze)
+        {
+            currentValidGazeSampleCount++;
+        }
+
 
         CultureInfo culture =
             CultureInfo.InvariantCulture;
 
+
+        string Coordinate(float value) => gazeRayUsable ? value.ToString("F6", culture) : "";
 
         string line =
             absoluteTime.ToString(
@@ -416,60 +566,33 @@ public class EyeTrackingLogger : MonoBehaviour
             + "," +
 
 
-            gazeOrigin.x.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(gazeOrigin.x)
             + "," +
 
-            gazeOrigin.y.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(gazeOrigin.y)
             + "," +
 
-            gazeOrigin.z.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(gazeOrigin.z)
             + "," +
 
 
-            gazeDirection.x.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(gazeDirection.x)
             + "," +
 
-            gazeDirection.y.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(gazeDirection.y)
             + "," +
 
-            gazeDirection.z.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(gazeDirection.z)
             + "," +
 
 
-            hitPoint.x.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(hitPoint.x)
             + "," +
 
-            hitPoint.y.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(hitPoint.y)
             + "," +
 
-            hitPoint.z.ToString(
-                "F6",
-                culture
-            )
+            Coordinate(hitPoint.z)
             + "," +
 
 
@@ -486,7 +609,18 @@ public class EyeTrackingLogger : MonoBehaviour
             isTarget
             + "," +
 
-            isFixation;
+            isFixation
+            + "," +
+            EscapeCsv(currentLayoutSet)
+            + "," +
+            currentRandomSeed + "," +
+            (gazeRayUsable ? "1" : "0") + "," +
+            (poseTracked ? "1" : "0") + "," +
+            trackingState + "," +
+            (viveApiAvailable ? "1" : "0") + "," +
+            (leftEyeValid ? "1" : "0") + "," +
+            (rightEyeValid ? "1" : "0") + "," +
+            (viveAnyEyeValid ? "1" : "0");
 
 
         samplesWriter.WriteLine(
@@ -612,6 +746,13 @@ public class EyeTrackingLogger : MonoBehaviour
             trialsWriter.Flush();
             trialsWriter.Close();
             trialsWriter = null;
+        }
+
+        if (diagnosticsWriter != null)
+        {
+            diagnosticsWriter.Flush();
+            diagnosticsWriter.Close();
+            diagnosticsWriter = null;
         }
 
 

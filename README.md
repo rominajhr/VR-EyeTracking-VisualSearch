@@ -1,227 +1,103 @@
 # VR Eye-Tracking Visual Search Task
 
-A Unity-based VR visual search task developed for an eye-tracking experiment using the HTC VIVE Focus Vision.
+A Unity VR visual-search task for the HTC VIVE Focus Vision. Participants search for a named target among distractor objects and pick it up. The application records gaze samples, AOI hits, trial outcomes, and incorrect object pickups.
 
-The application presents participants with a target object among related and neutral distractors. Participants search for and grab the target while gaze and trial-level behavioral data are recorded.
+## Tested Setup
 
-## Tech Stack
-
-- Unity 2022.3 LTS
-- C#
-- OpenXR
-- VIVE OpenXR
-- XR Interaction Toolkit
-- Unity Input System
+- Unity 6.2 (`6000.2.8f1`)
 - HTC VIVE Focus Vision
+- Android APK build
+- VIVE OpenXR Plugin `2.5.0`
+- Unity OpenXR and XR Interaction Toolkit
 
-## Task Setup
+Keep the project on the tested Unity and package versions during data collection. If a package, scene, or task script changes, make a new build and verify it before using it with participants.
 
-The current experiment consists of:
+## Task Design
 
 | Parameter | Value |
 |---|---:|
 | Practice trials | 5 |
-| Experimental trials | 40 |
 | Experimental blocks | 2 |
-| Trials per block | 20 |
+| Experimental trials per block | 20 |
+| Total experimental trials | 40 |
 | Objects per trial | 16 |
 | Target | 1 |
 | Related distractors | 4 |
 | Neutral distractors | 11 |
 | Trial time limit | 15 s |
 | Inter-trial delay | 2 s |
-| Block break | 180 s |
+| Break between experimental blocks | 10 s |
 
-Each experimental trial contains one target, four related distractors, and eleven neutral distractors.
+A trial ends when the participant picks up the target or the time limit expires. Picking up a distractor does not end the trial; each incorrect pickup increments `WrongGrabCount`. Participants may move objects during a trial. Gaze AOIs are attached to their objects and move with them.
 
-## Trial Flow
+## Layout Sets
 
-For each trial:
+At the run setup screen, select one of three fixed-seed layouts:
 
-1. A target is selected.
-2. Distractors are selected.
-3. The objects are spawned in the VR scene.
-4. The target identity is recorded.
-5. Eye-tracking and trial logging start.
-6. The participant searches for the target.
-7. The participant grabs the target to complete the trial.
-8. The trial is recorded as `SUCCESS`.
+| Set | Seed |
+|---|---:|
+| A | `20261122` |
+| B | `20261123` |
+| C | `20261124` |
 
-If the target is not found within the time limit, the trial ends as a timeout.
+The selected set and seed are written to the output files. Use the same application build, object assets, and scene settings when repeating a set. A/B/C are layout choices; they do not select handedness.
 
-After each trial, the spawned objects are cleared before the next trial begins. A break is provided between the two experimental blocks.
+Hand use is managed by the researcher according to the study protocol. The application does not ask for or automatically record the participant's dominant hand or hand condition. Record the coded participant ID, dominant hand, hand used, and selected set in the study's separate session log. The app-generated filenames use timestamps and do not contain a participant ID.
 
-## Eye Tracking
+### Setup controls
 
-Eye-gaze data are obtained through the VIVE OpenXR eye-gaze input.
+- **VR:** use the primary button to choose a set; press a trigger to start.
+- **Unity Editor/PC:** use the arrow keys to choose; press Enter to start.
 
-`GazeRaycaster` uses the eye-gaze pose to generate a gaze ray and determine which object or AOI the participant is looking at.
+## Eye Tracking and AOIs
 
-The system records:
+The gaze ray is obtained from VIVE's per-eye eye-tracking API. The application records gaze origin and direction, ray-hit position, the hit AOI, target identity, and per-eye validity flags. `GazeRaycaster` performs the AOI raycast, and `ObjectAOI` supplies the gaze collider attached to each task object.
 
-- Gaze origin
-- Gaze direction
-- Gaze hit position
-- AOI
-- Target
-- Target/non-target status
-- Fixation status
-- Trial time
+AOI values include task-object names, `CUE` for the target cue, and `NONE` when the gaze ray does not hit a labelled AOI. `IsTarget` indicates whether the hit AOI is the current target. Fixations are classified by the included I-VT-style detector using a 30 degrees/second velocity threshold.
 
-## AOI Detection
+`ViveLeftGazeValid`, `ViveRightGazeValid`, and `ViveAnyEyeValid` describe validity from the VIVE eye-gaze API. `PoseTracked` and `TrackingState` are additional generic OpenXR pose diagnostics; they are not substitutes for the VIVE eye-validity fields and should not be used alone to discard gaze rows.
 
-Each task object has a dedicated `AOI_Collider` used for gaze detection.
+## Output Files
 
-The AOI collider is separate from the physical interaction collider so that gaze detection and object grabbing can operate independently.
+The app writes three timestamped CSV files to its Android app data folder (under `Android/data/<application-id>/files/`, when accessible):
 
-The current AOI categories are:
+- `EyeTracking_YYYYMMDD_HHMMSS.csv` — one row per gaze sample during a trial.
+- `Trials_YYYYMMDD_HHMMSS.csv` — one row per trial.
+- `RunDiagnostics_YYYYMMDD_HHMMSS.csv` — run selection, target selection, trial setup, and trial-start events.
 
-- Target
-- Related distractor
-- Neutral distractor
-- Background / no hit
+### Eye-tracking fields
 
-## Fixation Detection
+The sample-level file includes time, trial time, trial/block/practice identifiers, gaze origin and direction, hit position, `AOI`, `Target`, `IsTarget`, `IsFixation`, `LayoutSet`, `RandomSeed`, gaze-ray status, OpenXR pose diagnostics, and VIVE per-eye validity flags.
 
-The task includes an I-VT-style fixation detector based on gaze angular velocity.
+### Trial fields
 
-Current velocity threshold:
+The trial-level file includes `Trial`, `Block`, `Practice`, `Target`, `Outcome`, `RT`, `SampleCount`, `ValidGazeSampleCount`, `TargetSampleCount`, `FirstTargetHitTime`, `WrongGrabCount`, `LayoutSet`, and `RandomSeed`.
 
-30 degrees/second
+Keep the three CSVs from each session together. Do not commit participant-level CSVs or other identifiable research data to the public repository.
 
-## Data Logging
+## Unity Project Structure
 
-The application generates two CSV files for each session.
+Main task scripts are in `Assets/Scripts/`:
 
-### Eye-Tracking Data
+- `GameManager.cs` — setup screen, seeded trial generation, spawning, timing, and task flow.
+- `GazeRaycaster.cs` — eye-gaze input, raycasting, and AOI identification.
+- `EyeTrackingLogger.cs` — sample-level and trial-level CSV logging.
+- `ObjectAOI.cs` — gaze AOI colliders.
+- `IVTFixationDetector.cs` — I-VT-style fixation classification.
+- `TrackableObject.cs`, `ObjectFamily.cs`, and `GrabChacker.cs` — object metadata and interaction support.
 
-Sample-level gaze data are stored with fields including:
+The main scene is `Assets/Scenes/Main VR Scene.unity`.
 
-- Time
-- TrialTime
-- Trial
-- Block
-- Practice
-- GazeOriginX
-- GazeOriginY
-- GazeOriginZ
-- GazeDirectionX
-- GazeDirectionY
-- GazeDirectionZ
-- HitX
-- HitY
-- HitZ
-- AOI
-- Target
-- IsTarget
-- IsFixation
+## Build and Run
 
-Each row represents one gaze sample recorded during an active trial.
+1. Open the project with Unity `6000.2.8f1` and let package import finish.
+2. Confirm the Android build target is active.
+3. In **Project Settings → XR Plug-in Management → Android**, enable OpenXR and VIVE XR Support.
+4. In **Project Settings → XR Plug-in Management → OpenXR → Android**, enable the VIVE XR Eye Tracker feature required by the VIVE eye-gaze API.
+5. Open `Assets/Scenes/Main VR Scene.unity` and confirm it is included in the Android scene list.
+6. Build an APK from **File → Build Profiles → Android → Build** and install it on the headset.
+7. At the setup screen, select the planned layout set before starting the run.
 
-### Trial Data
+## Repository Hygiene
 
-Trial-level information is stored with fields including:
-
-- Trial
-- Block
-- Practice
-- Target
-- Outcome
-- RT
-- SampleCount
-- TargetSampleCount
-- FirstTargetHitTime
-
-## Project Structure
-
-The main task scripts are located in:
-
-Assets/
-├── Scenes/
-│   └── Main VR Scene.unity
-│
-└── Scripts/
-    ├── GameManager.cs
-    ├── GazeRaycaster.cs
-    ├── EyeTrackingLogger.cs
-    ├── IVTFixationDetector.cs
-    └── ObjectAOI.cs
-
-## Main Scripts
-
-### GameManager.cs
-
-Controls the experiment flow, including:
-
-- Trial generation
-- Target and distractor selection
-- Object spawning
-- Trial timing
-- Practice trials
-- Experimental blocks
-- Block breaks
-- Trial completion
-- Scene cleanup
-
-### GazeRaycaster.cs
-
-Handles eye-gaze processing and AOI detection.
-
-It:
-
-- Reads the eye-gaze pose
-- Generates the gaze ray
-- Performs AOI raycasting
-- Identifies the gazed object
-- Sends gaze samples to the logger
-- Sends gaze direction to the fixation detector
-
-### EyeTrackingLogger.cs
-
-Handles sample-level and trial-level data logging.
-
-### IVTFixationDetector.cs
-
-Calculates gaze angular velocity and classifies gaze samples as fixation/non-fixation according to the configured threshold.
-
-### ObjectAOI.cs
-
-Creates and manages the dedicated AOI collider used for gaze detection.
-
-## Running the Task
-
-1. Open the project in Unity 2022.3 LTS.
-2. Open the main experimental scene:
-   `Assets/Scenes/Main VR Scene.unity`
-3. Configure OpenXR and VIVE OpenXR.
-4. Connect the HTC VIVE Focus Vision.
-5. Build and deploy the application to the headset.
-6. Run the task and complete the practice and experimental trials.
-
-## Output
-
-At runtime, the application generates two CSV files:
-
-- EyeTracking_YYYYMMDD_HHMMSS.csv
-- Trials_YYYYMMDD_HHMMSS.csv
-
-The eye-tracking file contains sample-level gaze information, while the trials file contains trial-level performance information.
-
-Raw participant data are not intended to be stored in this repository.
-
-## Status
-
-The current implementation includes:
-
-- VR visual search task
-- Target/distractor generation
-- Practice and experimental trials
-- Multiple experimental blocks
-- Trial timing
-- Target interaction
-- Eye tracking
-- AOI detection
-- Fixation detection
-- Eye-tracking logging
-- Trial-level logging
-- Automatic trial and block progression
+Unity regenerates `Library`, `Temp`, `Logs`, and build intermediates. Do not add these, Windows player builds (for example, `test/` containing an `.exe` and `*_Data/`), APKs, local Gradle diagnostic logs, patch-transfer files, or participant data to Git. Keep Unity `.meta` files for assets that are committed.
